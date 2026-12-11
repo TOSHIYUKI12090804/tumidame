@@ -520,6 +520,27 @@ html,body{margin:0;height:100%;background:#050807;overflow:hidden;font-family:'H
 .cutin.kan-fire .band{background:linear-gradient(90deg,rgba(150,20,0,.96),rgba(255,120,0,.96) 50%,rgba(150,20,0,.96))}
 .cutin.kan-disco .band{background:linear-gradient(90deg,#ff2e93,#8a2eff,#2ef2ff,#ffe62e)}
 .cutin.call[class*="kan-"] .line{left:470px;top:128px;font-size:24px}
+
+#coll{position:absolute;inset:0;z-index:20;background:linear-gradient(rgba(10,8,20,.55),rgba(10,8,20,.75)),var(--parlor,#1a1420) center/cover;color:#fff;font-family:inherit}
+#coll .ghead{position:absolute;left:24px;top:14px;display:flex;gap:16px;align-items:baseline}
+#coll .ghead b{font-size:30px;color:#ffd166}#coll .ghead span{font-size:16px;opacity:.8}
+#coll .gchars{position:absolute;left:16px;right:16px;top:62px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#coll .gch{width:104px;padding:6px 4px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+#coll .gch img{width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #c9a227}
+#coll .gch.on{border-color:#ffd166;background:rgba(255,209,102,.25)}
+#coll .gtypes{position:absolute;left:16px;right:16px;bottom:62px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+#coll .gty{min-height:74px;border-radius:12px;border:none;background:linear-gradient(#3b3355,#241e38);color:#fff;font-size:17px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 6px;box-shadow:0 3px 0 #120e20}
+#coll .gty small{font-size:11px;font-weight:500;opacity:.75;line-height:1.2;max-height:2.4em;overflow:hidden}
+#coll .gty:active{transform:translateY(2px)}
+#coll .gfoot{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:22px;align-items:center;font-size:17px}
+#coll .gfoot button{padding:8px 18px;border-radius:10px;border:none;background:#c9a227;color:#1a1208;font-weight:900;font-size:16px}
+
+#coll .ghead{right:24px}
+#coll .ghead button{margin-left:auto}
+#coll .gch em{font-style:normal;font-size:12px;color:#ffd166}
+#coll .gch.none img{filter:grayscale(1) brightness(.5)}
+#coll .gty.lock{background:linear-gradient(#2a2a30,#1a1a20);color:#777;cursor:default}
+#coll .gchars{top:58px}
 </style>
 </head>
 <body>
@@ -2753,6 +2774,8 @@ const VoiceBank = {
 // キャラにしゃべらせる。音声ファイルがあるセリフは、読み込みを待ってから再生(機械音声にはしない)
 // 戻り値: { text, done(しゃべり終わりのPromise) }
 function sayLine(p, type) {
+  // 自分（この端末の人間）が出したボイス・演出はコレクションに記録
+  try { if (typeof U !== 'undefined' && U.G && !U.G.over && U.G.P && p === U.G.P[HUMAN] && typeof collUnlock === 'function') collUnlock(p.icon, type); } catch (e) { }
   const vid = VOICE_ID[p.icon] || 'player_male';
   const text = (LINES[vid] || LINES.player_male)[type] || '';
   if (VoiceBank.has(vid, type)) {
@@ -3285,6 +3308,76 @@ function riichiFx(type, ms) {
   }
 }
 
+
+const SCENE_TYPES = [
+    ['ron_low', 'ロン（安い手）'], ['ron_mangan', 'ロン（満貫以上）'], ['ron_yakuman', 'ロン（役満）'],
+    ['tsumo_low', 'ツモ（安い手）'], ['tsumo_mangan', 'ツモ（満貫以上）'], ['tsumo_yakuman', 'ツモ（役満）'],
+    ['pon', 'ポン'], ['chi', 'チー'], ['kan', 'カン'], ['riichi', 'リーチ'],
+    ['accuse', '指摘する'], ['caught', 'イカサマがバレた'], ['innocent', '無実だった'], ['kita', '北抜き']];
+
+async function playScene(p, type) {
+    Snd.init(); VoiceBank.load();
+    p = { icon: p.icon, name: p.name }; const G = { P: [p] };
+    try {
+      if (type.startsWith('ron_') || type.startsWith('tsumo_')) {
+        const isYm = type.endsWith('yakuman'), word = type.startsWith('ron') ? 'ロン' : 'ツモ';
+        Snd.se(isYm ? 'yakuman' : 'win');
+        const v = sayLine(p, type);
+        const oo = winOpt(p, type, isYm);
+        await Promise.all([cutin(G, 0, isYm ? 'yakuman' : type.endsWith('mangan') ? 'big' : 'win', word, v.text, oo), v.done]);
+      } else if (type === 'pon' || type === 'chi' || type === 'kan') {
+        Snd.se('call');
+        const v = sayLine(p, type), oo = callOpt(p, type);
+        // ゲーム本編と同じく、通常キャラの鳴きは字幕なし
+        await Promise.all([cutin(G, 0, 'call', { pon: 'ポン', chi: 'チー', kan: 'カン' }[type], oo.img || oo.showLine ? v.text : '', oo), v.done]);
+      } else if (type === 'riichi') {
+        Snd.se('riichi');
+        const v = sayLine(p, 'riichi');
+        await Promise.all([cutin(G, 0, 'riichi', 'リーチ', v.text), v.done]);
+      } else if (type === 'kita') {
+        Snd.se('call');
+        const v = sayLine(p, 'kita');
+        await Promise.all([cutin(G, 0, 'call', '北', v.text), v.done]);
+      } else {
+        const word = { accuse: '指摘！', caught: 'バレた！', innocent: '無実！' }[type];
+        if (type === 'accuse') Snd.se('accuse');
+        const v = sayLine(p, type), oo = okoOpt(p, type);
+        oo.dur = type === 'accuse' ? 2300 : 2500; oo.cls = (oo.cls || '') + ' sw';
+        await Promise.all([cutin(G, 0, type === 'innocent' ? 'riichi' : 'win', word, v.text, oo), v.done]);
+      }
+    } catch (e) { console.error(e); }
+}
+
+
+
+// ===== コレクション（自分で一度でも出したボイス・演出を見返せる）=====
+const COLL_KEY = 'tsumikomi_coll';
+function collGet() { try { return new Set(JSON.parse(localStorage.getItem(COLL_KEY) || '[]')); } catch (e) { return new Set(); } }
+function collUnlock(icon, type) {
+  if (!SCENE_TYPES.some(([t]) => t === type)) return;
+  const s = collGet(), k = icon + ':' + type; if (s.has(k)) return;
+  s.add(k); try { localStorage.setItem(COLL_KEY, JSON.stringify([...s])); } catch (e) { }
+  if (typeof toast === 'function') setTimeout(() => toast(`📖 コレクションに追加：${SCENE_TYPES.find(([t]) => t === type)[1]}`, 1800), 2500);
+}
+function openCollection() {
+  const LIST = PLAYER_CHARS.map(c => ({ icon: c.id, name: c.name })).concat(CHARS.map(c => ({ icon: c.id, name: c.name })));
+  let cur = Math.max(0, LIST.findIndex(c => c.icon === S.myIcon)), busy = false;
+  $('#title').style.display = 'none';
+  const el = document.createElement('div'); el.id = 'coll'; if (ASSETS.parlor) el.style.setProperty('--parlor', `url(${ASSETS.parlor})`); $('#stage').appendChild(el);
+  const close = () => { el.remove(); $('#title').style.display = 'flex'; };
+  const render = () => {
+    const got = collGet(), p = LIST[cur], vid = VOICE_ID[p.icon] || 'player_male';
+    const total = LIST.length * SCENE_TYPES.length, have = LIST.reduce((a, c) => a + SCENE_TYPES.filter(([t]) => got.has(c.icon + ':' + t)).length, 0);
+    el.innerHTML = `<div class="ghead"><b>コレクション</b><span>自分のキャラで一度でも出したボイスと演出が見られます（全体 ${have}/${total}）</span><button class="btn gray small" id="cClose">戻る</button></div>
+      <div class="gchars">${LIST.map((c, i) => { const n = SCENE_TYPES.filter(([t]) => got.has(c.icon + ':' + t)).length; return `<button class="gch${i === cur ? ' on' : ''}${n ? '' : ' none'}" data-i="${i}"><img src="${avatarURL(c.icon)}"><span>${c.name}</span><em>${n}/${SCENE_TYPES.length}</em></button>`; }).join('')}</div>
+      <div class="gtypes">${SCENE_TYPES.map(([t, l]) => { const ok = got.has(p.icon + ':' + t); return `<button class="gty${ok ? '' : ' lock'}" data-t="${t}" ${ok ? '' : 'disabled'}>${ok ? l : '？？？'}<small>${ok ? (LINES[vid] || {})[t] || '' : l + 'で解放'}</small></button>`; }).join('')}</div>
+      <div class="gfoot">${p.icon === S.myIcon ? '' : '<span style="color:#9fb3aa">このキャラで遊ぶと解放されます</span>'}</div>`;
+    el.querySelector('#cClose').onclick = close;
+    el.querySelectorAll('.gch').forEach(b => b.onclick = () => { cur = +b.dataset.i; Snd.se('select'); render(); });
+    el.querySelectorAll('.gty:not(.lock)').forEach(b => b.onclick = async () => { if (busy) return; busy = true; await playScene(LIST[cur], b.dataset.t); busy = false; });
+  };
+  render();
+}
 
 // ===== 鳴きのキャラ別演出（カン）=====
 const KAN_FX = { sunny: 'fire', mrbad: 'hamster', ponchi: 'disco' };
@@ -4267,11 +4360,12 @@ function initTitle() {
   t.innerHTML = `<div style="position:relative;text-align:center"><div class="logo">積み込んじゃ<br>ダメだよ自分</div><div class="stamp">イカサマ上等 麻雀</div></div>
    <div class="tmenu"><button class="btn gold" id="tNormal" style="font-size:26px;padding:18px 34px">通常麻雀で遊ぶ</button><button class="btn purple" id="tCheat" style="font-size:26px;padding:18px 34px">イカサマ麻雀で遊ぶ</button></div>
    <div class="tmenu2"><button class="btn red" id="tOnline" style="font-size:22px;padding:14px 30px">友達と遊ぶ（オンライン）</button></div>
-   <div class="tmenu2"><button class="btn blue small" id="tSet">ルール設定</button><button class="btn blue small" id="tHelp">遊び方・役一覧</button><button class="btn gray small" id="tFull" style="${isStandalone() ? 'display:none' : ''}">全画面</button></div>`;
+   <div class="tmenu2"><button class="btn blue small" id="tSet">ルール設定</button><button class="btn blue small" id="tHelp">遊び方・役一覧</button><button class="btn purple small" id="tColl">コレクション</button><button class="btn gray small" id="tFull" style="${isStandalone() ? 'display:none' : ''}">全画面</button></div>`;
   $('#tNormal').onclick = () => { Snd.init(); S.mode = 'normal'; saveS(); startGame(); };
   $('#tCheat').onclick = () => { Snd.init(); S.mode = 'cheat'; saveS(); startGame(); };
   $('#tSet').onclick = () => { Snd.init(); openSettings(false); };
   $('#tHelp').onclick = () => { Snd.init(); openHelp(); };
+  $('#tColl').onclick = () => { Snd.init(); openCollection(); };
   $('#tOnline').onclick = () => { Snd.init(); openOnline(); };
   $('#tFull').onclick = () => toggleFullscreen();
 }
