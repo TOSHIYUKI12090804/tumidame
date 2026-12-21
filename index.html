@@ -5702,7 +5702,7 @@ function fullscreenHelp() {
 
 // ---------- 更新情報 ----------
 const CHANGELOG = [
-  { v: '1.14.0', d: '2026-12-21', items: ['タイトル画面に<b>「ストーリーモード」</b>と<b>「大会編 よつかど杯」</b>のボタンを追加しました！', '<b>ストーリーモード「七夕の三分間」</b>：七夕の夜、雀荘よつかどで明かりが消えた三分間を、雀荘のみんなそれぞれの目線でたどる物語です', '<b>大会編「よつかど杯」</b>：14人から自分のキャラを選んで、予選リーグから決勝トーナメントまで勝ち抜く大会モードです'] },
+  { v: '1.14.0', d: '2026-12-21', items: ['タイトル画面に<b>「ストーリーモード」</b>と<b>「大会編 よつかど杯」</b>のボタンを追加しました！ 押すと、それぞれのページのURLと、ホーム画面への追加のしかたが出ます', '<b>ストーリーモード「七夕の三分間」</b>：七夕の夜、雀荘よつかどで明かりが消えた三分間を、雀荘のみんなそれぞれの目線でたどる物語です', '<b>大会編「よつかど杯」</b>：14人から自分のキャラを選んで、予選リーグから決勝トーナメントまで勝ち抜く大会モードです'] },
   { v: '1.13.0', d: '2026-12-19', items: ['🎤 ライブシアターに<b>黒服・監視員メガネ・クール・主人公（男）</b>の曲を追加しました！ これで<b>全キャラの曲</b>がそろいました！', '運気・積み込みの画面に、<b>いまの局と残りの局数・順位</b>が出るようになりました。最後の局は卓の真ん中も<b>「オーラス」</b>と表示されます'] },
   { v: '1.12.0', d: '2026-12-18', items: ['🎤 ライブシアターに<b>ハッタリ大将・新人くん・トメばあちゃん</b>の曲を追加しました！', 'まだ解放していないキャラのライブも、<b>歌い出しだけ試聴</b>できるようになりました。続きは愛着度「運命のパートナー」で解放！'] },
   { v: '1.11.0', d: '2026-12-17', items: ['<b>主人公の4人</b>（主人公（男）・主人公（女）・ネコ・クール）も、<b>対戦相手</b>として登場するようになりました！ ルール設定の「対戦相手」でも選べます'] },
@@ -5781,6 +5781,24 @@ function startGame() {
   launchGame(players, null);
 }
 
+// ストーリーモード・大会編の案内（ページは移動せず、URLをコピーしてもらう）
+const SISTER = {
+  story: { name: 'ストーリーモード「七夕の三分間」', url: 'https://toshiyuki12090804.github.io/tanabata/', desc: '七夕の夜、雀荘よつかどで明かりが消えた三分間を、雀荘のみんなそれぞれの目線でたどる物語です。' },
+  cup: { name: '大会編「よつかど杯」', url: 'https://toshiyuki12090804.github.io/yotsukado/', desc: '14人から自分のキャラを選んで、予選リーグから決勝トーナメントまで勝ち抜く大会モードです。' },
+};
+function openSister(k) {
+  const x = SISTER[k];
+  const ov = overlay(`<div class="panel" style="width:820px;text-align:center"><h2>${x.name}</h2><div style="font-size:18px;color:#cfe;margin:6px 0 14px">${x.desc}<br>本作とは別のページで遊べます。</div>
+    <div style="background:#0c1513;border:2px solid #3b524b;border-radius:10px;padding:12px;font-size:20px;color:#ffd166;word-break:break-all;user-select:all;-webkit-user-select:all">${x.url}</div>
+    <div style="font-size:16px;color:#9fb3aa;text-align:left;margin:14px auto 4px;max-width:640px;line-height:1.7">① 「URLをコピー」を押す<br>② Safariを開いて、アドレス欄に貼りつけて開く<br>③ 下の共有ボタン（□に↑）から「ホーム画面に追加」<br>次からは、ホーム画面のアイコンから遊べます。</div>
+    <div style="display:flex;gap:14px;justify-content:center;margin-top:14px"><button class="btn gold" data-v="copy">URLをコピー</button><button class="btn gray" data-v="close">とじる</button></div></div>`);
+  ov.querySelector('[data-v=copy]').onclick = () => {
+    const ok = () => toast('URLをコピーしました！ Safariで開いてください'), ng = () => toast('コピーできませんでした。URLを長押ししてコピーしてください', 3200);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(x.url).then(ok, ng);
+    else { try { const t = document.createElement('textarea'); t.value = x.url; document.body.appendChild(t); t.select(); const r = document.execCommand('copy'); t.remove(); r ? ok() : ng(); } catch (e) { ng(); } }
+  };
+  ov.querySelector('[data-v=close]').onclick = () => ov.remove();
+}
 function initTitle() {
   const t = $('#title');
   if (typeof ASSETS !== 'undefined') {
@@ -5805,8 +5823,8 @@ function initTitle() {
   tb.onclick = () => { if (typeof Opening !== 'undefined') Opening.replay(); };
   setTimeout(newsCheck, 900);
   $('#tOnline').onclick = () => { Snd.init(); openOnline(); };
-  $('#tStory').onclick = () => { location.href = 'https://toshiyuki12090804.github.io/tanabata/'; };
-  $('#tCup').onclick = () => { location.href = 'https://toshiyuki12090804.github.io/yotsukado/'; };
+  $('#tStory').onclick = () => { Snd.init(); openSister('story'); };
+  $('#tCup').onclick = () => { Snd.init(); openSister('cup'); };
   $('#tFull').onclick = () => toggleFullscreen();
 }
 
