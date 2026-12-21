@@ -6983,6 +6983,8 @@ const Song = {
     ['op', 'title'].forEach(n => { const a = this.el(n); this.route(a); if (a.paused && this.mode !== n) { const p = a.play(); if (p && p.then) p.then(() => { if (this.mode !== n) a.pause(); }).catch(() => { }); } });
   },
   play(n, from) {
+    // 小さくしてから止める途中なら、それを取り消す（試聴のあとすぐタイトルに戻ると、タイトルの曲まで止まってしまうため）
+    if (this._fo) { clearTimeout(this._fo); this._fo = null; }
     const a = this.el(n); this.route(a);
     ['op', 'title'].forEach(m => { if (m !== n && this.els[m]) this.els[m].pause(); });
     // 頭出しが終わって本当に鳴り始めたかを覚えておく(iPhoneは頭出しの直後、古い再生位置を返すことがある)
@@ -7009,7 +7011,7 @@ const Song = {
     const g = this.gain, ctx = Snd.ctx;
     if (!g || !ctx) { this.stop(); return Promise.resolve(); }
     const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + ms / 1000);
-    return new Promise(r => setTimeout(() => { this.stop(); g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(0.75, ctx.currentTime); r(); }, ms + 30));
+    return new Promise(r => { clearTimeout(this._fo); this._fo = setTimeout(() => { this._fo = null; this.stop(); g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(0.75, ctx.currentTime); r(); }, ms + 30); });
   },
   pauseAll() { const a = this.mode && this.els[this.mode]; this.paused = a && !a.paused ? this.mode : null; for (const n in this.els) this.els[n].pause(); },
   resumeAll() { if (this.paused && S.bgm) { const a = this.els[this.paused]; this.mode = this.paused; const p = a.play(); if (p && p.catch) p.catch(() => { }); } this.paused = null; },
